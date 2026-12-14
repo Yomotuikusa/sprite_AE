@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sprite Sheet Exporter</title>
+    <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <div class="header-title">
+                <h1>Sprite Sheet Exporter</h1>
+                <span class="badge">AE 2026</span>
+            </div>
+            <button id="btnRefresh" class="btn btn-icon" type="button" title="選択中のコンポジション情報を再取得">
+                更新
+            </button>
+        </header>
+
+        <main class="content">
+            <!-- 1. 対象コンポジション -->
+            <section class="card">
+                <div class="card-header">
+                    <h2>対象コンポジション</h2>
+                    <label class="checkbox-option checkbox-compact" title="After Effects で選択中／表示中のコンポジションに自動で切り替えます">
+                        <input id="chkAutoSelectComp" type="checkbox" checked />
+                        <span>自動選択</span>
+                    </label>
+                </div>
+                <div class="field comp-select-field">
+                    <select id="selectComp" aria-label="対象コンポジションを選択">
+                        <option value="">（コンポジション未選択）</option>
+                    </select>
+                </div>
+                <div id="compInfoBox" class="comp-info comp-empty">
+                    <div id="compName" class="comp-name">コンポジション未選択</div>
+                    <div id="compMeta" class="comp-meta">
+                        タイムラインまたはプロジェクトパネルでコンポジションを選択してください。
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. 書き出し範囲（フレーム指定） -->
+            <section class="card">
+                <div class="card-header">
+                    <h2>書き出し範囲</h2>
+                </div>
+                <div class="radio-group">
+                    <label class="radio-option">
+                        <input type="radio" name="rangeMode" value="all" checked />
+                        <span>コンポジション全体</span>
+                    </label>
+                    <label class="radio-option">
+                        <input type="radio" name="rangeMode" value="custom" />
+                        <span>フレーム指定</span>
+                    </label>
+                </div>
+
+                <div id="customRangePanel" class="sub-panel disabled">
+                    <div class="row-2col">
+                        <div class="field">
+                            <label for="inputStartFrame">開始フレーム</label>
+                            <input id="inputStartFrame" type="number" min="0" step="1" value="0" disabled />
+                        </div>
+                        <div class="field">
+                            <label for="inputEndFrame">終了フレーム</label>
+                            <input id="inputEndFrame" type="number" min="0" step="1" value="0" disabled />
+                        </div>
+                    </div>
+                    <div class="range-actions">
+                        <span id="frameRangeHint" class="hint">有効範囲: 0 〜 0</span>
+                        <button id="btnUseWorkArea" class="btn btn-small" type="button" disabled>
+                            ワークエリアを適用
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. 解像度設定（1フレームあたりの幅 × 高さ） -->
+            <section class="card">
+                <div class="card-header">
+                    <h2>解像度設定（1フレームあたり）</h2>
+                    <button id="btnResetSize" class="btn btn-link" type="button" title="選択コンポジションの元解像度を入力">
+                        元サイズに戻す
+                    </button>
+                </div>
+
+                <div class="row-size">
+                    <div class="field">
+                        <label for="inputFrameWidth">幅 (px)</label>
+                        <input id="inputFrameWidth" type="number" min="1" max="16384" step="1" value="256" />
+                    </div>
+                    <div class="size-sep">×</div>
+                    <div class="field">
+                        <label for="inputFrameHeight">高さ (px)</label>
+                        <input id="inputFrameHeight" type="number" min="1" max="16384" step="1" value="256" />
+                    </div>
+                </div>
+
+                <div class="options-row">
+                    <label class="checkbox-option">
+                        <input id="chkLockAspect" type="checkbox" checked />
+                        <span>縦横比を維持</span>
+                    </label>
+                </div>
+
+                <div class="options-row transparency-row">
+                    <label class="checkbox-option">
+                        <input id="chkTransparent" type="checkbox" checked />
+                        <span>背景透過（PNG アルファ）</span>
+                    </label>
+                    <div id="bgColorWrap" class="bg-color-wrap hidden">
+                        <label for="inputBgColor">背景色</label>
+                        <input id="inputBgColor" type="color" value="#000000" />
+                    </div>
+                </div>
+
+                <div class="field-inline">
+                    <label for="inputColumns">横の列数（空欄で自動）</label>
+                    <input id="inputColumns" type="number" min="0" max="1000" step="1" placeholder="自動" />
+                </div>
+
+                <!-- リアルタイム出力プレビュー -->
+                <div class="preview-summary">
+                    <div class="preview-item">
+                        <span class="preview-label">書き出しフレーム数</span>
+                        <span id="previewFrames" class="preview-value">-</span>
+                    </div>
+                    <div class="preview-item">
+                        <span class="preview-label">グリッド配置</span>
+                        <span id="previewGrid" class="preview-value">-</span>
+                    </div>
+                    <div class="preview-item">
+                        <span class="preview-label">最終シート解像度</span>
+                        <span id="previewSheetSize" class="preview-value">-</span>
+                    </div>
+                    <div id="sizeWarning" class="warning-banner hidden"></div>
+                </div>
+            </section>
+
+            <!-- 4. 出力先の設定 -->
+            <section class="card">
+                <div class="card-header">
+                    <h2>出力先の設定</h2>
+                </div>
+
+                <div class="field">
+                    <label for="inputOutputDir">保存先フォルダ</label>
+                    <div class="input-with-btn">
+                        <input id="inputOutputDir" type="text" placeholder="例: C:\Users\...\Desktop" />
+                        <button id="btnBrowseDir" class="btn btn-secondary" type="button">参照...</button>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="inputFileName">ファイル名</label>
+                    <input id="inputFileName" type="text" placeholder="空欄時は [コンポジション名]_spritesheet.png" />
+                </div>
+
+                <div class="options-row">
+                    <label class="checkbox-option">
+                        <input id="chkOverwrite" type="checkbox" checked />
+                        <span>同名ファイルを上書き（OFF時は連番保存）</span>
+                    </label>
+                </div>
+            </section>
+
+            <!-- 詳細設定（折りたたみ） -->
+            <details class="card details-card">
+                <summary class="details-summary">詳細設定（出力テンプレート）</summary>
+                <div class="details-body">
+                    <div class="field">
+                        <label for="selectTemplate">AE 出力モジュールテンプレート</label>
+                        <select id="selectTemplate">
+                            <option value="__AUTO__">自動検出（PNG優先 / TIFFアルファ対応）</option>
+                            <option value="__SAVE_FRAME_FALLBACK__">簡易モード（saveFrameToPng）</option>
+                        </select>
+                    </div>
+                    <p id="templateHint" class="hint">
+                        通常は「自動検出」のままで日本語版 AE 2026 標準の TIFF アルファまたは PNG テンプレートを使用します。
+                    </p>
+                </div>
+            </details>
+        </main>
+
+        <!-- フッター：出力アクション -->
+        <footer class="footer">
+            <button id="btnExport" class="btn btn-primary" type="button">
+                スプライトシートを出力
+            </button>
+
+            <div id="progressWrap" class="progress-wrap hidden">
+                <div class="progress-bar">
+                    <div id="progressFill" class="progress-fill" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <div id="statusBox" class="status-box hidden">
+                <div id="statusText" class="status-text"></div>
+                <button id="btnOpenOutput" class="btn btn-small btn-open hidden" type="button">
+                    出力先フォルダを開く
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <script src="./lib/CSInterface.js"></script>
+    <script src="./main.js"></script>
+</body>
+</html>
